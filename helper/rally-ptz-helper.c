@@ -90,6 +90,17 @@ static int open_camera(void) {
   return 0;
 }
 
+/** Like open_camera(), but also checks a cached handle still answers (e.g. after an unplug). */
+static int ensure_camera_alive(void) {
+  if (g_open) {
+    uvc_info cur;
+    if (uvc_read(&cur, 0) == 0) return 0;
+    logf_("camera stopped responding; looking for it again");
+    close_camera();
+  }
+  return open_camera();
+}
+
 static Range range_of(const int32_t v[5]) { return (Range){v[UVC_MIN], v[UVC_MAX], v[UVC_RES], v[UVC_DEF]}; }
 
 static int32_t clampi(double v, Range r) {
@@ -114,7 +125,7 @@ static void json_escape(char *out, size_t n, const char *s) {
 }
 
 static int caps_json(char *out, size_t n) {
-  if (open_camera() < 0) return -1;
+  if (ensure_camera_alive() < 0) return -1;
   char name[160], p[96] = "", t[96] = "", z[96] = "";
   json_escape(name, sizeof name, g_name);
   if (g_caps.has_pantilt) {
@@ -325,7 +336,7 @@ static void handle(int fd) {
   const char *unavailable = "{\"ok\":false,\"error\":\"Rally camera not found or not responding\"}";
   if (!strcmp(method, "GET") && !strcmp(path, "/health")) {
     char name[160] = "";
-    int ok = open_camera() == 0;
+    int ok = ensure_camera_alive() == 0;
     json_escape(name, sizeof name, g_name);
     snprintf(out, sizeof out, "{\"ok\":true,\"version\":\"%s\",\"camera\":%s,\"device\":\"%s\"}", HELPER_VERSION,
              ok ? "true" : "false", ok ? name : "");
