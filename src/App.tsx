@@ -7,7 +7,7 @@ import { useRoom } from './hooks/useRoom';
 import { useEnvInfo } from './hooks/useEnvInfo';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import type { Direction } from './hooks/useKeyboardShortcuts';
-import { getPtzSupport } from './lib/env';
+import { getPtzSupport, isMac } from './lib/env';
 import { formatAxis } from './lib/format';
 import { homeValue, nudgeAmount, PTZ_AXES } from './ptz';
 import type { PtzAxis, PtzCapabilities, PtzController } from './ptz';
@@ -17,6 +17,7 @@ import { PositionPanel } from './components/PositionPanel';
 import { PresetPanel } from './components/PresetPanel';
 import { StatusMessages } from './components/StatusMessages';
 import { DebugPanel } from './components/DebugPanel';
+import { QuickGuide } from './components/QuickGuide';
 
 const NO_CAPS: PtzCapabilities = {};
 
@@ -33,6 +34,8 @@ export default function App() {
   const presets = usePresets(cam.deviceLabel, room);
 
   const [stepPct, setStepPct] = usePersistentState<number>('rally-ptz:stepPct', 5);
+  // Quick guide: opens by itself on the first visit; the header button brings it back.
+  const [guideOpen, setGuideOpen] = usePersistentState<boolean>('rally-ptz:guideOpen', true);
   const [invertPan, setInvertPan] = usePersistentState<boolean>('rally-ptz:invertPan', false);
   const [invertTilt, setInvertTilt] = usePersistentState<boolean>('rally-ptz:invertTilt', false);
 
@@ -91,6 +94,7 @@ export default function App() {
 
   // The Rally's own Home (power-on position), set through the Mac helper like the Rally remote does.
   const [homeMsg, setHomeMsg] = useState<{ kind: 'busy' | 'ok' | 'error'; text: string } | null>(null);
+  const [homeSaved, setHomeSaved] = useState(false);
   const makeRallyHome = useCallback(
     async (i: number | null) => {
       const deviceHome = ctrl?.deviceHome;
@@ -108,6 +112,7 @@ export default function App() {
       try {
         await deviceHome.set(p ? { pan: p.pan, tilt: p.tilt, zoom: p.zoom } : undefined);
         setHomeMsg({ kind: 'ok', text: `Saved: ${what} is now the Rally’s Home. The Rally beeps to confirm.` });
+        setHomeSaved(true);
       } catch (e) {
         setHomeMsg({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
       }
@@ -171,6 +176,14 @@ export default function App() {
             ))}
           </select>
         </label>
+        <button
+          type="button"
+          className={`btn small ${guideOpen ? '' : 'ghost'}`}
+          onClick={() => setGuideOpen(!guideOpen)}
+          aria-expanded={guideOpen}
+        >
+          Panduan
+        </button>
         <span className={`pill pill-${cam.status}`}>
           {cam.status === 'live'
             ? ctrl?.kind === 'helper'
@@ -200,6 +213,21 @@ export default function App() {
         awaitingHelper={cam.awaitingHelper}
         onRetry={cam.retry}
       />
+
+      {guideOpen && (
+        <QuickGuide
+          onClose={() => setGuideOpen(false)}
+          state={{
+            isMac: isMac(env.os),
+            cameraLive: cam.status === 'live',
+            isRally,
+            helperConnected: ctrl?.kind === 'helper',
+            canMove: live && !!ctrl?.isAvailable,
+            hasPreset: presets.slots.some(Boolean),
+            homeSaved,
+          }}
+        />
+      )}
 
       <main className="layout">
         <div className="stage">
