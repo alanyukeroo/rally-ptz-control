@@ -123,7 +123,15 @@ export default function App() {
           </select>
         </label>
         <span className={`pill pill-${cam.status}`}>
-          {cam.status === 'live' ? 'Live' : cam.status === 'starting' ? 'Connecting' : cam.status === 'error' ? 'Error' : 'Idle'}
+          {cam.status === 'live'
+            ? ctrl?.kind === 'helper'
+              ? 'Live · Mac helper'
+              : 'Live'
+            : cam.status === 'starting'
+              ? 'Connecting'
+              : cam.status === 'error'
+                ? 'Error'
+                : 'Idle'}
         </span>
       </header>
 
@@ -140,6 +148,7 @@ export default function App() {
         os={env.os}
         ptzPermission={env.ptzPermission}
         ptzError={ptzError}
+        awaitingHelper={cam.awaitingHelper}
         onRetry={cam.retry}
       />
 

@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import type { CameraError, CameraStatus } from '../hooks/useCamera';
 import type { PtzCapabilities, PtzController } from '../ptz';
 import { browserSupportsPanTilt, isMac } from '../lib/env';
+import { isTauri } from '../ptz';
 import type { PtzSupport } from '../lib/env';
+import { MacHelperSetup } from './MacHelperSetup';
 
 interface Message {
   id: string;
@@ -25,6 +27,8 @@ interface Props {
   os: string;
   ptzPermission: string;
   ptzError: string | null;
+  /** macOS + Rally without PTZ: show the one-time helper setup. */
+  awaitingHelper: boolean;
   onRetry: () => void;
 }
 
@@ -96,7 +100,8 @@ function errorMessage(e: CameraError, onRetry: () => void): Message {
 
 export function StatusMessages(p: Props) {
   const messages: Message[] = [];
-  const browserOk = browserSupportsPanTilt(p.support);
+  // In the desktop app PTZ goes through native code, whatever the WebView engine supports.
+  const browserOk = browserSupportsPanTilt(p.support) || isTauri();
 
   if (!browserOk) {
     messages.push({
@@ -111,7 +116,19 @@ export function StatusMessages(p: Props) {
 
   if (p.error) messages.push(errorMessage(p.error, p.onRetry));
 
-  if (p.status === 'live' && p.controller && browserOk && !p.caps.pan && !p.caps.tilt) {
+  if (p.awaitingHelper) {
+    messages.push({
+      id: 'mac-setup',
+      level: 'info',
+      title: 'One-time setup to move the Rally from this Mac',
+      body: (
+        <>
+          macOS doesn’t let browsers control the Rally’s pan, tilt and zoom, so a tiny helper does it for this page.
+          <MacHelperSetup />
+        </>
+      ),
+    });
+  } else if (p.status === 'live' && p.controller && browserOk && !p.caps.pan && !p.caps.tilt) {
     const label = p.deviceLabel ? `“${p.deviceLabel}”` : 'this camera';
     messages.push({
       id: 'no-pantilt',
@@ -120,7 +137,9 @@ export function StatusMessages(p: Props) {
       body: (
         <>
           {p.browser} on {p.os} isn’t exposing pan/tilt for {label}.
-          {isMac(p.os) && p.isRally ? (
+          {isTauri() ? (
+            <> Rally Control couldn’t reach the camera’s controls. Unplug and reconnect the Rally, then press Reconnect.</>
+          ) : isMac(p.os) && p.isRally ? (
             <>
               {' '}macOS doesn’t pass the Rally’s controls to the browser. Start the local helper in a terminal,
               then press Reconnect:

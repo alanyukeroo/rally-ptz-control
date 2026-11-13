@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createPtzController } from '../ptz';
+import { connectHelperFor, createPtzController, shouldUseHelper } from '../ptz';
 import type { PtzController } from '../ptz';
 
 export type CameraErrorKind =
@@ -78,6 +78,8 @@ export interface UseCamera {
   controller: PtzController | null;
   selectDevice: (deviceId: string) => void;
   retry: () => void;
+  /** macOS + Rally with no PTZ yet: the page is watching for the Mac helper to appear. */
+  awaitingHelper: boolean;
 }
 
 /**
@@ -227,6 +229,42 @@ export function useCamera(): UseCamera {
     };
   }, [fail, refreshDevices, start, stopCurrent]);
 
+  // Mac helper auto-connect: while the browser gives no pan/tilt for a Rally on macOS,
+  // keep checking for the helper, then swap it in without restarting the video.
+  const track = stream?.getVideoTracks()[0] ?? null;
+  const awaitingHelper =
+    status === 'live' &&
+    !!controller &&
+    !!track &&
+    controller.kind === 'browser' &&
+    !controller.getCapabilities().pan &&
+    !controller.getCapabilities().tilt &&
+    shouldUseHelper(track);
+
+  useEffect(() => {
+    if (!awaitingHelper || !track || !controller) return;
+    let cancelled = false;
+    let busy = false;
+    const timer = window.setInterval(async () => {
+      if (busy) return;
+      busy = true;
+      const helper = await connectHelperFor(track);
+      busy = false;
+      if (!helper) return;
+      if (cancelled || controllerRef.current !== controller) {
+        helper.dispose();
+        return;
+      }
+      controller.dispose();
+      controllerRef.current = helper;
+      setController(helper);
+    }, 2500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [awaitingHelper, track, controller]);
+
   // Hot-plug handling.
   useEffect(() => {
     const md = navigator.mediaDevices;
@@ -255,7 +293,6 @@ export function useCamera(): UseCamera {
   const selectDevice = useCallback((id: string) => void start(id), [start]);
   const retry = useCallback(() => void start(deviceIdRef.current), [start]);
 
-  const track = stream?.getVideoTracks()[0] ?? null;
   const deviceLabel =
     devices.find((d) => d.deviceId === deviceId)?.label || track?.label || null;
 
@@ -268,6 +305,7 @@ export function useCamera(): UseCamera {
     stream,
     track,
     controller,
+    awaitingHelper,
     selectDevice,
     retry,
   };
