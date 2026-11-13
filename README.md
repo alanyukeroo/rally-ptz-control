@@ -6,7 +6,7 @@ It uses the W3C [Camera PTZ API](https://w3c.github.io/mediacapture-image/#pan):
 No backend. It's a static site, built with Vite + React + TypeScript.
 
 **Live:** https://rally-ptz-control.vercel.app. Every push to `main` is deployed by Vercel automatically.
-On a Mac, start the helper first, allowing the live site: `RALLY_PTZ_ORIGINS=https://rally-ptz-control.vercel.app npm run helper`.
+On a Mac, the page shows a one-time setup (one command to paste into Terminal). After that, just open the link.
 On first visit, Chrome asks for camera ("use and move your camera") and local network access. Allow both.
 
 ## Run it
@@ -32,24 +32,30 @@ The build uses relative asset paths (`base: './'`), so `dist/` can be hosted fro
 
 The app checks `navigator.mediaDevices.getSupportedConstraints()`. If `pan`/`tilt` aren't known it shows **"Please open this in Chrome or Edge"**.
 
-## macOS: run the PTZ helper
+## macOS: one-time helper setup
 
 On macOS, Chrome gets video from the Rally but **no pan/tilt/zoom**. Apple's `UVCAssistant` owns the camera's video interfaces exclusively and its camera configuration hides the controls, so `track.getCapabilities()` has no `pan`/`tilt`/`zoom` at all. No browser setting fixes this.
 
-The camera still accepts standard UVC control requests over USB, so a small local helper drives it directly:
+The camera still accepts standard UVC control requests over USB, so a tiny helper drives it directly.
 
-```bash
-npm run helper     # builds helper/native/uvcptz (needs Xcode Command Line Tools) and listens on 127.0.0.1:47800
-npm run dev        # in a second terminal (or: npm run dev:mac to start both)
-```
+**What Mac users see:** when the Rally is selected and the browser has no PTZ, the page shows *"One-time setup to move the Rally from this Mac"*:
 
-When the browser reports no pan/tilt for the selected camera, the app automatically tries the helper. If the helper's camera matches the one on screen, it's used for all PTZ controls, and the debug panel shows `Controller: helper`. Video still comes from the browser. If the helper wasn't running when the page loaded, start it and press **Reconnect**.
+1. **Copy setup command**:
+   ```bash
+   curl -fsSL https://rally-ptz-control.vercel.app/mac/install.sh | bash
+   ```
+2. Paste it into Terminal and press Return.
+3. The page keeps checking and switches to the helper by itself, without a reload. The header pill then reads **Live · Mac helper**. If Chrome asks to access devices on the local network, choose **Allow**.
 
-- Tested on macOS 26.6 with Chrome 157 and a Logi Rally Camera (046d:0881): pan ±90°, tilt −90°…+50°, zoom 100–1500, all working while Chrome streams video. No `sudo` needed.
-- The helper only listens on `127.0.0.1` and only accepts requests from `localhost` pages. To use it from a deployed site, allow that origin explicitly:
-  `RALLY_PTZ_ORIGINS=https://ptz.example.com npm run helper`
-- The helper API (`GET /health`, `GET /capabilities`, `GET /state`, `POST /state`, `POST /home`) is documented at the top of `helper/server.mjs`. The native part is `helper/native/uvcptz.c`. You can also use it on its own: `helper/native/uvcptz probe`.
-- The helper's URL can be changed at build time with `VITE_PTZ_HELPER_URL`.
+After that, users only open the link. The helper is a LaunchAgent (`app.rallyptz.helper`) that starts at login and restarts if it stops.
+
+- **No Node or Xcode needed**: `public/mac/rally-ptz-helper` is a prebuilt universal binary (Apple Silicon + Intel, macOS 12+). The installer checks its SHA-256 and installs it to `~/Library/Application Support/RallyPTZ/`. Logs go to `~/Library/Logs/RallyPTZHelper.log`.
+- **Security**: the helper only listens on `127.0.0.1` and only answers `localhost`, `https://rally-ptz-control.vercel.app` (plus its preview URLs) and the site the installer was downloaded from.
+- **Uninstall**: `curl -fsSL https://rally-ptz-control.vercel.app/mac/uninstall.sh | bash`
+- **Why a Terminal command and not a download button**: an unsigned app or `.pkg` downloaded in the browser gets blocked by Gatekeeper, while `curl` doesn't add the quarantine flag. With an Apple Developer ID (signing + notarisation), this could become a normal download. The Tauri desktop app in `desktop/` is the other option.
+- **Rebuilding the helper**: `sh helper/build.sh` updates `public/mac/rally-ptz-helper` and its `.sha256`. Commit both; Vercel serves them.
+- **Developer CLI**: `npm run helper` still runs the Node wrapper around `helper/native/uvcptz` for local debugging. Don't run it while the LaunchAgent is installed, because both use port 47800.
+- Tested on macOS 26.6 + Chrome 157 with a Logi Rally Camera (046d:0881): pan ±90°, tilt −90°…+50°, zoom 100–1500, all working while Chrome streams video.
 
 ## What to expect on first open
 
@@ -92,7 +98,7 @@ If the browser knows PTZ but `getCapabilities()` has no `pan`/`tilt`, the app sh
 ## Known limitations
 
 - **Safari and Firefox** don't implement pan/tilt in the Camera PTZ API. Use Chrome or Edge.
-- **macOS PTZ exposure**: Chrome on macOS doesn't expose the Rally's pan/tilt/zoom. Use the helper (see *macOS: run the PTZ helper*).
+- **macOS PTZ exposure**: Chrome on macOS doesn't expose the Rally's pan/tilt/zoom. The page guides Mac users through the one-time helper setup (see *macOS: one-time helper setup*).
 - **Camera in use**: if Zoom, Teams, Meet (another tab), Logi Tune or another app holds the camera, especially on Windows, starting the stream fails with a "camera is in use" message. Close the other app and press **Try again**.
 - **Power**: the Rally's motors need the **Rally's own power adapter**. Over USB alone, video can work but pan/tilt won't move (or isn't reported).
 - **Hidden tab**: browsers block PTZ changes while the tab is in the background.
