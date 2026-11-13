@@ -23,6 +23,7 @@ export abstract class CoalescingPtzController implements PtzController {
   private readonly minIntervalMs: number;
   private pending: PtzState = {};
   private pumping = false;
+  private lastCommandAt = 0;
   private drain: Promise<void> = Promise.resolve();
   protected disposed = false;
   private readonly listeners = new Set<(state: PtzState) => void>();
@@ -40,6 +41,45 @@ export abstract class CoalescingPtzController implements PtzController {
 
   /** Called when the queue drains. Override to reconcile with what the device reports. */
   protected afterDrain(): void {}
+
+  /** Read the device's actual position. Return null when the backend can't. */
+  protected async readActual(): Promise<PtzState | null> {
+    return null;
+  }
+
+  /** Motors keep travelling after a command; don't read back during that window. */
+  private static readonly SETTLE_MS = 2500;
+
+  async refresh(): Promise<void> {
+    const busy = () =>
+      this.disposed ||
+      this.pumping ||
+      hasKeys(this.pending) ||
+      performance.now() - this.lastCommandAt < CoalescingPtzController.SETTLE_MS;
+    if (busy()) return;
+    let actual: PtzState | null;
+    try {
+      actual = await this.readActual();
+    } catch {
+      return;
+    }
+    if (!actual || busy()) return;
+    let changed = false;
+    for (const axis of PTZ_AXES) {
+      const range = this.caps[axis];
+      const v = actual[axis];
+      const cur = this.state[axis];
+      if (!range || typeof v !== 'number' || !Number.isFinite(v)) continue;
+      // Ignore the small offset some cameras report (the Rally reads back ~1 step off),
+      // but follow real moves made elsewhere.
+      const tolerance = Math.max(range.step * 1.5, (range.max - range.min) * 0.01);
+      if (cur === undefined || Math.abs(v - cur) > tolerance) {
+        this.state[axis] = v;
+        changed = true;
+      }
+    }
+    if (changed) this.emit();
+  }
 
   getCapabilities(): PtzCapabilities {
     return { ...this.caps };
@@ -83,6 +123,7 @@ export abstract class CoalescingPtzController implements PtzController {
       changed = true;
     }
     if (!changed) return this.drain;
+    this.lastCommandAt = performance.now();
     this.emit();
     if (!this.pumping) {
       this.pumping = true;

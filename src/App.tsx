@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useCamera, isRallyLabel } from './hooks/useCamera';
-import { usePtzError, usePtzState } from './hooks/usePtz';
+import { usePtzAutoSync, usePtzError, usePtzState } from './hooks/usePtz';
 import { usePersistentState } from './hooks/usePersistentState';
 import { usePresets } from './hooks/usePresets';
 import { useEnvInfo } from './hooks/useEnvInfo';
@@ -27,6 +27,7 @@ export default function App() {
   const caps = useMemo(() => ctrl?.getCapabilities() ?? NO_CAPS, [ctrl]);
   const ptz = usePtzState(ctrl);
   const ptzError = usePtzError(ctrl);
+  usePtzAutoSync(ctrl);
   const presets = usePresets(cam.deviceLabel);
 
   const [stepPct, setStepPct] = usePersistentState<number>('rally-ptz:stepPct', 5);

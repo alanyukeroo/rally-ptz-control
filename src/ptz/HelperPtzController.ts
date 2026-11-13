@@ -83,6 +83,10 @@ export class HelperPtzController extends CoalescingPtzController {
     }
   }
 
+  protected async readActual(): Promise<PtzState | null> {
+    return getJSON<PtzState>(`${this.baseUrl}/state`, 1500);
+  }
+
   // No afterDrain reconcile: the motors are still travelling when the queue drains,
   // so reading the position back would make the sliders jump backwards.
 }

@@ -63,6 +63,10 @@ export class BrowserPtzController extends CoalescingPtzController {
     }
   }
 
+  protected async readActual(): Promise<PtzState | null> {
+    return this.track.readyState === 'live' ? settingsFromTrack(this.track, this.caps) : null;
+  }
+
   protected afterDrain() {
     if (this.track.readyState !== 'live') return;
     this.state = { ...this.state, ...settingsFromTrack(this.track, this.caps) };

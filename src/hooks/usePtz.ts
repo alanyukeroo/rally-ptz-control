@@ -34,3 +34,22 @@ export function usePtzError(controller: PtzController | null, clearAfterMs = 500
   }, [controller, clearAfterMs]);
   return message;
 }
+
+/**
+ * Keep the UI in sync with the camera's real position while nobody is moving it here,
+ * e.g. after Zoom, another laptop or the camera itself moved it. Paused while the tab is hidden.
+ */
+export function usePtzAutoSync(controller: PtzController | null, intervalMs = 2000) {
+  useEffect(() => {
+    if (!controller) return;
+    const tick = () => {
+      if (document.visibilityState === 'visible') void controller.refresh();
+    };
+    const timer = window.setInterval(tick, intervalMs);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [controller, intervalMs]);
+}

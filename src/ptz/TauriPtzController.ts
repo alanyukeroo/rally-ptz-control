@@ -60,6 +60,10 @@ export class TauriPtzController extends CoalescingPtzController {
     return (!!b && a.includes(b)) || (/rally/.test(a) && /rally/.test(b));
   }
 
+  protected async readActual(): Promise<PtzState | null> {
+    return this.invoke<PtzState>('ptz_state');
+  }
+
   protected async apply(batch: PtzState): Promise<void> {
     try {
       await this.invoke('ptz_set', { target: batch });

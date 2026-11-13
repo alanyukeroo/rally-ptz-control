@@ -37,6 +37,11 @@ export interface PtzController {
   setState(target: PtzState): Promise<void>;
   /** Pan/tilt to centre, zoom fully out. */
   home(): Promise<void>;
+  /**
+   * Re-read the camera's real position while idle, so moves made elsewhere (Zoom, another
+   * laptop, the camera's own reset) show up in the UI. No-op for backends that can't read it.
+   */
+  refresh(): Promise<void>;
 
   subscribe(listener: (state: PtzState) => void): () => void;
   onError(listener: (error: Error) => void): () => void;
