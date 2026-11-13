@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { PresetSlots, PresetSyncStatus } from '../hooks/usePresets';
 import type { PtzCapabilities } from '../ptz';
 import { formatAxis } from '../lib/format';
@@ -13,6 +14,8 @@ interface Props {
   hasPin: boolean;
   autoRecall: number | null;
   canSetRallyHome: boolean;
+  /** Shown in the Rally Home box when Home can't be set yet (e.g. Windows helper setup). */
+  rallyHomeSetup?: ReactNode;
   homeMsg: { kind: 'busy' | 'ok' | 'error'; text: string } | null;
   onMakeRallyHome: (index: number | null) => void;
   onGoRallyHome: () => void;
@@ -158,11 +161,13 @@ export function PresetPanel(p: Props) {
         ))}
       </ol>
 
-      {p.canSetRallyHome && (
+      {(p.canSetRallyHome || p.rallyHomeSetup) && (
         <div className="rally-home">
           <span>
             <b>Rally Home</b> <span className="muted">· stored in the camera, used every time it powers on</span>
           </span>
+          {!p.canSetRallyHome && p.rallyHomeSetup}
+          {p.canSetRallyHome && (
           <div className="rally-home-actions">
             <button type="button" className="btn small" onClick={p.onGoRallyHome} disabled={p.homeMsg?.kind === 'busy'}>
               Go to Rally Home
@@ -176,6 +181,7 @@ export function PresetPanel(p: Props) {
               Set current position as Home
             </button>
           </div>
+          )}
           {p.homeMsg && (
             <p className={`home-msg home-msg-${p.homeMsg.kind}`} role="status">
               {p.homeMsg.kind === 'busy' && <span className="spinner" aria-hidden />} {p.homeMsg.text}

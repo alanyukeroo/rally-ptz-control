@@ -19,6 +19,8 @@ import { StatusMessages } from './components/StatusMessages';
 import { DebugPanel } from './components/DebugPanel';
 import { QuickGuide } from './components/QuickGuide';
 import { AdvancedPanel } from './components/AdvancedPanel';
+import { WindowsHelperSetup } from './components/WindowsHelperSetup';
+import { useDeviceHome } from './hooks/useDeviceHome';
 
 const NO_CAPS: PtzCapabilities = {};
 
@@ -93,12 +95,13 @@ export default function App() {
 
   useKeyboardShortcuts({ move, zoom, home, recallPreset: recall });
 
-  // The Rally's own Home (power-on position), set through the Mac helper like the Rally remote does.
+  // The Rally's own Home (power-on position), set through the Mac or Windows helper like the Rally remote does.
+  const rallyHome = useDeviceHome(ctrl, cam.track);
+  const deviceHome = rallyHome.deviceHome;
   const [homeMsg, setHomeMsg] = useState<{ kind: 'busy' | 'ok' | 'error'; text: string } | null>(null);
   const [homeSaved, setHomeSaved] = useState(false);
   const makeRallyHome = useCallback(
     async (i: number | null) => {
-      const deviceHome = ctrl?.deviceHome;
       if (!deviceHome) return;
       const p = i === null ? null : presets.slots[i];
       const what = p ? `“${p.name}”` : 'the current position';
@@ -118,16 +121,16 @@ export default function App() {
         setHomeMsg({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
       }
     },
-    [ctrl, presets.slots],
+    [deviceHome, presets.slots],
   );
   const goRallyHome = useCallback(async () => {
     try {
-      await ctrl?.deviceHome?.go();
+      await deviceHome?.go();
       setHomeMsg(null);
     } catch (e) {
       setHomeMsg({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
     }
-  }, [ctrl]);
+  }, [deviceHome]);
 
   // Auto-recall: once per connected camera (each new controller), go to the chosen preset.
   // This puts the Rally back after it was unplugged, moved by Zoom, or used on another laptop.
@@ -222,7 +225,8 @@ export default function App() {
             isMac: isMac(env.os),
             cameraLive: cam.status === 'live',
             isRally,
-            helperConnected: ctrl?.kind === 'helper',
+            helperConnected: ctrl?.kind === 'helper' || rallyHome.windowsConnected,
+            rallyHomeAvailable: !!deviceHome,
             canMove: live && !!ctrl?.isAvailable,
             hasPreset: presets.slots.some(Boolean),
             homeSaved,
@@ -255,7 +259,12 @@ export default function App() {
             onRoom={setRoom}
             onAutoRecall={presets.setAutoRecall}
             onSetPin={(pin) => void presets.setPin(pin)}
-            canSetRallyHome={live && !!ctrl.deviceHome}
+            canSetRallyHome={live && !!deviceHome}
+            rallyHomeSetup={
+              live && rallyHome.windowsSetupAvailable ? (
+                <WindowsHelperSetup wanted={rallyHome.windowsWanted} onStart={rallyHome.startWindowsSetup} />
+              ) : null
+            }
             homeMsg={homeMsg}
             onMakeRallyHome={(i) => void makeRallyHome(i)}
             onGoRallyHome={() => void goRallyHome()}
@@ -307,8 +316,7 @@ export default function App() {
       />
 
       <AdvancedPanel
-        isMac={isMac(env.os)}
-        helperConnected={ctrl?.kind === 'helper'}
+        helperConnected={ctrl?.kind === 'helper' || rallyHome.windowsConnected}
         onRemoveHelper={async () => {
           await removeMacHelper();
           // Give it a moment to exit, then reconnect: the page falls back to the one-time setup.

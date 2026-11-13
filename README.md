@@ -67,6 +67,21 @@ The Rally stores a **Home** position (and presets) in the camera itself. It move
 
 Verified on a Logi Rally Camera (046d:0881): Home survived unplugging the USB cable and the power adapter, and stayed put when the Rally was used on a Windows laptop with Zoom, Google Meet and Teams. Two things on Windows can still change the framing without erasing Home: the built-in **Camera app** resets zoom when opened, and laptops with AI camera features (**Windows Studio Effects → Automatic framing**, on Copilot+/NPU laptops) zoom and reframe on their own, so turn it off in Quick Settings → Studio Effects. The camera goes back to Home on its next power-on or with "Go to Rally Home".
 
+### Setting the Rally Home from Windows
+
+On Windows, Chrome/Edge already move the camera, so the Windows helper only adds the camera's own Home. In the **Rally Home** box under the presets, click **Set up**, then copy the command and paste it into PowerShell (no admin needed):
+
+```powershell
+irm https://rally-ptz-control.vercel.app/win/install.ps1 | iex
+```
+
+- It installs `%LOCALAPPDATA%\RallyPTZ\rally-ptz-helper.exe` (checked against its SHA-256) and adds a per-user sign-in entry (`HKCU\...\Run\RallyPTZHelper`). It listens only on `127.0.0.1:47800` and logs to `%LOCALAPPDATA%\RallyPTZ\helper.log`.
+- The page then shows **🏠 Home**, **Go to Rally Home** and **Set current position as Home**. When setting Home from a preset, the browser moves the camera, the helper waits until the camera stops moving, then saves Home.
+- The page only looks for the Windows helper after someone clicks **Set up** (or once it's been used in that browser), so Windows users who only move the camera never see Chrome's local-network prompt.
+- Remove it with `irm https://rally-ptz-control.vercel.app/win/uninstall.ps1 | iex`, or **Advanced → Remove helper** on the page.
+- Built on macOS with mingw-w64: `sh helper/win/build.sh` writes `public/win/rally-ptz-helper.exe` and its `.sha256` (commit both). The code is in `helper/win/rally-ptz-helper-win.cpp` (Media Foundation → `IKsControl` → the Logitech extension unit). It needs Media Foundation, which "N" editions of Windows only have with the Media Feature Pack.
+- Manual test on a Windows laptop: `& "$env:LOCALAPPDATA\RallyPTZ\rally-ptz-helper.exe" probe` prints whether the Rally and its Logitech control were found.
+
 ### How it works (undocumented Logitech commands)
 
 The commands are the same ones the remote triggers. They're sent as a UVC `SET_CUR` (1 byte) to the Logitech peripheral extension unit `{FFE52D21-8030-4E2C-82D9-F587D00540BD}`, selector `2`. The unit ID is looked up by GUID (it's 11 on this Rally).

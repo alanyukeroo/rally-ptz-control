@@ -1,20 +1,19 @@
 import { useState } from 'react';
 
 interface Props {
-  isMac: boolean;
   helperConnected: boolean;
   onRemoveHelper: () => Promise<void>;
 }
 
 /** Collapsed testing tools at the bottom of the page: start over as a brand-new user. */
-export function AdvancedPanel({ isMac, helperConnected, onRemoveHelper }: Props) {
+export function AdvancedPanel({ helperConnected, onRemoveHelper }: Props) {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const removeHelper = async () => {
     if (
       !window.confirm(
-        'Remove the Rally PTZ helper from this Mac?\n\nIt stops, its files and auto-start are deleted, and this page goes ' +
+        'Remove the Rally PTZ helper from this computer?\n\nIt stops, its files and auto-start are deleted, and this page goes ' +
           'back to the one-time setup. The Rally’s saved Home is not affected.',
       )
     )
@@ -49,15 +48,15 @@ export function AdvancedPanel({ isMac, helperConnected, onRemoveHelper }: Props)
         Advanced <span className="muted small">(testing)</span>
       </summary>
       <div className="advanced-body">
-        {isMac && (
+        {(
           <div className="advanced-row">
             <button type="button" className="btn small" onClick={removeHelper} disabled={busy || !helperConnected}>
-              Remove Mac helper
+              Remove helper
             </button>
             <span className="muted small">
               {helperConnected
                 ? 'Uninstalls the helper so you can test the first-run setup like a new staff member.'
-                : 'No helper connected on this Mac.'}
+                : 'No helper connected on this computer.'}
             </span>
           </div>
         )}

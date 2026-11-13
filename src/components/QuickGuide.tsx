@@ -8,6 +8,8 @@ export interface GuideState {
   canMove: boolean;
   hasPreset: boolean;
   homeSaved: boolean;
+  /** The Rally's Home can be set from this computer (Mac helper or Windows helper connected). */
+  rallyHomeAvailable: boolean;
 }
 
 interface Step {
@@ -84,6 +86,27 @@ function otherSteps(s: GuideState): Step[] {
         </>
       ),
     },
+    {
+      done: s.rallyHomeAvailable,
+      title: 'Install the Windows helper (once per laptop)',
+      body: (
+        <>
+          Only needed to change the <b>Rally Home</b>. In the <b>Rally Home</b> box under the presets click{' '}
+          <b>Set up</b>, copy the command, paste it into <b>PowerShell</b> and press Enter. This page connects by
+          itself.
+        </>
+      ),
+    },
+    {
+      done: s.homeSaved,
+      title: 'Make that preset the Rally’s Home',
+      body: (
+        <>
+          Click <b>🏠 Home</b> on a preset and confirm. The camera moves there, then the Rally <b>beeps</b> to confirm.
+          From now on it starts in this position every time it powers on, on any laptop.
+        </>
+      ),
+    },
   ];
 }
 
@@ -131,17 +154,11 @@ export function QuickGuide({ state, onClose }: Props) {
         <p className="guide-done">
           {state.isMac
             ? '🎉 All set! The Rally’s Home is saved. Everyone who uses this room starts from that position.'
-            : '🎉 All set! Your presets are saved in this browser.'}
+            : '🎉 All set! The Rally’s Home is saved. Everyone who uses this room starts from that position.'}
         </p>
       )}
 
       <ul className="guide-notes">
-        {!state.isMac && (
-          <li>
-            Changing the <b>Rally Home</b> (the default position for everyone) needs a <b>Mac</b>. A Home that’s
-            already set still applies on this laptop.
-          </li>
-        )}
         <li>
           Some Windows laptops with AI camera features (<b>Windows Studio Effects → Automatic framing</b>) zoom and
           reframe the picture on their own. Turn it off in <b>Quick Settings → Studio Effects</b> to keep the Rally
