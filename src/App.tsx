@@ -182,7 +182,7 @@ export default function App() {
           onClick={() => setGuideOpen(!guideOpen)}
           aria-expanded={guideOpen}
         >
-          Panduan
+          Guide
         </button>
         <span className={`pill pill-${cam.status}`}>
           {cam.status === 'live'

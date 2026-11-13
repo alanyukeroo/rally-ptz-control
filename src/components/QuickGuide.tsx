@@ -20,42 +20,42 @@ function macSteps(s: GuideState): Step[] {
   return [
     {
       done: s.cameraLive && s.isRally,
-      title: 'Colok Rally ke Mac ini',
+      title: 'Plug the Rally into this Mac',
       body: (
         <>
-          Kalau Chrome bertanya, pilih <b>Allow</b> untuk kamera. Pastikan <b>Logi Rally Camera</b> terpilih di menu
-          kamera kanan atas.
+          If Chrome asks, choose <b>Allow</b> for the camera. Make sure <b>Logi Rally Camera</b> is selected in the
+          camera menu at the top right.
         </>
       ),
     },
     {
       done: s.helperConnected,
-      title: 'Pasang helper Mac (sekali saja per Mac)',
+      title: 'Install the Mac helper (once per Mac)',
       body: (
         <>
-          Ikuti kotak <b>“One-time setup”</b> di atas: klik <b>Copy setup command</b>, buka Terminal, paste, Return.
-          Halaman ini tersambung sendiri. Label di kanan atas berubah jadi <b>Live · Mac helper</b>.
+          Follow the <b>“One-time setup”</b> box above: click <b>Copy setup command</b>, open Terminal, paste, press
+          Return. This page connects by itself and the label at the top right changes to <b>Live · Mac helper</b>.
         </>
       ),
     },
     {
       done: s.hasPreset,
-      title: 'Arahkan kamera, lalu simpan sebagai preset',
+      title: 'Aim the camera, then save it as a preset',
       body: (
         <>
-          Pakai tombol panah, <b>+ / −</b> untuk zoom, atau slider di kanan. Setelah pas, klik <b>Save here</b> di salah
-          satu slot preset di bawah video.
+          Use the arrow buttons, <b>+ / −</b> to zoom, or the sliders on the right. When it looks right, click{' '}
+          <b>Save here</b> on one of the preset slots below the video.
         </>
       ),
     },
     {
       done: s.homeSaved,
-      title: 'Jadikan preset itu Home Rally',
+      title: 'Make that preset the Rally’s Home',
       body: (
         <>
-          Klik <b>🏠 Home</b> di preset tadi, lalu konfirmasi. Kamera bergerak ke preset, lalu Rally{' '}
-          <b>berbunyi “tit”</b> tanda Home tersimpan. Mulai sekarang Rally selalu ke posisi ini setiap menyala, di
-          laptop mana pun.
+          Click <b>🏠 Home</b> on that preset and confirm. The camera moves to the preset, then the Rally{' '}
+          <b>beeps</b> to confirm Home is saved. From now on the Rally starts in this position every time it powers
+          on, on any laptop.
         </>
       ),
     },
@@ -66,21 +66,21 @@ function otherSteps(s: GuideState): Step[] {
   return [
     {
       done: s.cameraLive && s.isRally,
-      title: 'Colok Rally ke laptop ini',
+      title: 'Plug the Rally into this laptop',
       body: (
         <>
-          Buka halaman ini di <b>Chrome atau Edge</b>, lalu pilih <b>Allow</b> untuk “use and move your camera”.
-          Pastikan <b>Logi Rally Camera</b> terpilih di menu kamera kanan atas.
+          Open this page in <b>Chrome or Edge</b> and choose <b>Allow</b> for “use and move your camera”. Make sure{' '}
+          <b>Logi Rally Camera</b> is selected in the camera menu at the top right.
         </>
       ),
     },
     {
       done: s.hasPreset,
-      title: 'Arahkan kamera dan simpan preset',
+      title: 'Aim the camera and save presets',
       body: (
         <>
-          Pakai tombol panah, <b>+ / −</b> untuk zoom, atau slider. Klik <b>Save here</b> untuk menyimpan, lalu tekan{' '}
-          <b>1–6</b> untuk memanggil preset kapan saja.
+          Use the arrow buttons, <b>+ / −</b> to zoom, or the sliders. Click <b>Save here</b> to save a position, then
+          press <b>1–6</b> to recall it any time.
         </>
       ),
     },
@@ -100,16 +100,16 @@ export function QuickGuide({ state, onClose }: Props) {
   const current = steps.findIndex((s) => !s.done);
 
   return (
-    <section className="panel guide" aria-label="Panduan cepat">
+    <section className="panel guide" aria-label="Quick guide">
       <div className="guide-head">
         <h2>
-          Panduan cepat <span className="muted small">{state.isMac ? 'Mac' : 'Windows / lainnya'}</span>
+          Quick guide <span className="muted small">{state.isMac ? 'Mac' : 'Windows / other'}</span>
         </h2>
         <span className="guide-progress">
-          {doneCount}/{steps.length} selesai
+          {doneCount}/{steps.length} done
         </span>
-        <button type="button" className="btn small ghost" onClick={onClose} aria-label="Tutup panduan">
-          Tutup
+        <button type="button" className="btn small ghost" onClick={onClose} aria-label="Close guide">
+          Close
         </button>
       </div>
 
@@ -130,24 +130,24 @@ export function QuickGuide({ state, onClose }: Props) {
       {allDone && (
         <p className="guide-done">
           {state.isMac
-            ? '🎉 Beres! Home Rally sudah tersimpan. Siapa pun yang memakai ruangan ini akan mulai dari posisi tersebut.'
-            : '🎉 Beres! Preset tersimpan di browser ini.'}
+            ? '🎉 All set! The Rally’s Home is saved. Everyone who uses this room starts from that position.'
+            : '🎉 All set! Your presets are saved in this browser.'}
         </p>
       )}
 
       <ul className="guide-notes">
         {!state.isMac && (
           <li>
-            Mengubah <b>Home Rally</b> (posisi default untuk semua orang) hanya bisa dari <b>Mac</b>. Home yang sudah
-            diset tetap berlaku di laptop ini.
+            Changing the <b>Rally Home</b> (the default position for everyone) needs a <b>Mac</b>. A Home that’s
+            already set still applies on this laptop.
           </li>
         )}
         <li>
-          <b>Microsoft Teams</b> selalu me-reset zoom ke paling lebar saat meeting dimulai (masalah Teams). Zoom dan
-          Google Meet tetap memakai posisi Home.
+          <b>Microsoft Teams</b> resets zoom to the widest view when a meeting starts (a known Teams issue). Zoom and
+          Google Meet keep the Home position.
         </li>
-        <li>Aplikasi <b>Camera</b> bawaan Windows juga me-reset zoom. Home-nya tidak terhapus.</li>
-        <li>Preset di halaman ini tersimpan per laptop/browser. Yang berlaku untuk semua orang hanya Home Rally.</li>
+        <li>The built-in Windows <b>Camera</b> app also resets zoom. The Home itself isn’t erased.</li>
+        <li>Presets on this page are saved per laptop/browser. Only the Rally Home applies to everyone.</li>
       </ul>
     </section>
   );
