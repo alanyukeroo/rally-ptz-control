@@ -662,3 +662,34 @@ kbd {
   font-size: 0.9rem;
   color: var(--muted);
 }
+
+/* Rally Home (stored in the camera) */
+.rally-home {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+.rally-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.home-msg {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.home-msg-ok {
+  color: var(--ok);
+}
+.home-msg-error {
+  color: var(--danger);
+}
+.preset-actions {
+  flex-wrap: wrap;
+}

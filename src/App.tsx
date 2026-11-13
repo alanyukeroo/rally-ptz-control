@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCamera, isRallyLabel } from './hooks/useCamera';
 import { usePtzAutoSync, usePtzError, usePtzState } from './hooks/usePtz';
 import { usePersistentState } from './hooks/usePersistentState';
@@ -88,6 +88,40 @@ export default function App() {
   );
 
   useKeyboardShortcuts({ move, zoom, home, recallPreset: recall });
+
+  // The Rally's own Home (power-on position), set through the Mac helper like the Rally remote does.
+  const [homeMsg, setHomeMsg] = useState<{ kind: 'busy' | 'ok' | 'error'; text: string } | null>(null);
+  const makeRallyHome = useCallback(
+    async (i: number | null) => {
+      const deviceHome = ctrl?.deviceHome;
+      if (!deviceHome) return;
+      const p = i === null ? null : presets.slots[i];
+      const what = p ? `“${p.name}”` : 'the current position';
+      const ok = window.confirm(
+        `Make ${what} the Rally’s Home?\n\n` +
+          (p ? 'The camera moves there, then ' : 'The Rally ') +
+          'saves it as its power-on position, like holding Home on the Rally remote. ' +
+          'Everyone who uses the Rally afterwards starts there, on any laptop.',
+      );
+      if (!ok) return;
+      setHomeMsg({ kind: 'busy', text: p ? `Moving to ${what} and saving it as Home…` : 'Saving as Home…' });
+      try {
+        await deviceHome.set(p ? { pan: p.pan, tilt: p.tilt, zoom: p.zoom } : undefined);
+        setHomeMsg({ kind: 'ok', text: `Saved: ${what} is now the Rally’s Home. The Rally beeps to confirm.` });
+      } catch (e) {
+        setHomeMsg({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
+      }
+    },
+    [ctrl, presets.slots],
+  );
+  const goRallyHome = useCallback(async () => {
+    try {
+      await ctrl?.deviceHome?.go();
+      setHomeMsg(null);
+    } catch (e) {
+      setHomeMsg({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
+    }
+  }, [ctrl]);
 
   // Auto-recall: once per connected camera (each new controller), go to the chosen preset.
   // This puts the Rally back after it was unplugged, moved by Zoom, or used on another laptop.
@@ -192,6 +226,10 @@ export default function App() {
             onRoom={setRoom}
             onAutoRecall={presets.setAutoRecall}
             onSetPin={(pin) => void presets.setPin(pin)}
+            canSetRallyHome={live && !!ctrl.deviceHome}
+            homeMsg={homeMsg}
+            onMakeRallyHome={(i) => void makeRallyHome(i)}
+            onGoRallyHome={() => void goRallyHome()}
             onRecall={recall}
             onSave={savePreset}
             onRename={presets.rename}

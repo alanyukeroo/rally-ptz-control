@@ -22,6 +22,12 @@ typedef IOUSBDeviceInterface650 **Dev;
 static Dev g_dev;
 static int g_vc_if = -1, g_ct_id = -1;
 static uint32_t g_ct_controls;
+static int g_logi_xu = -1;  // Logitech peripheral extension unit (presets / Home), if present
+
+// Logitech peripheral XU {FFE52D21-8030-4E2C-82D9-F587D00540BD}, as it appears in the descriptor.
+static const uint8_t LOGI_PERIPHERAL_GUID[16] = {0x21, 0x2d, 0xe5, 0xff, 0x30, 0x80, 0x2c, 0x4e,
+                                                 0x82, 0xd9, 0xf5, 0x87, 0xd0, 0x05, 0x40, 0xbd};
+#define LOGI_PANTILT_CMD_SEL 0x02
 
 static IOReturn req(int dir_in, uint8_t type, uint8_t recip, uint8_t bRequest, uint16_t wValue,
                     uint16_t wIndex, void *buf, uint16_t len) {
@@ -83,6 +89,7 @@ static int parse_descriptors(void) {
   }
   int cur_if = -1, cur_class = -1, cur_sub = -1;
   g_ct_id = -1;
+  g_logi_xu = -1;
   for (int i = 0; i + 2 <= total && d[i] >= 2; i += d[i]) {
     uint8_t len = d[i], type = d[i + 1];
     if (type == 0x04 && len >= 9) {  // interface
@@ -97,6 +104,9 @@ static int parse_descriptors(void) {
         g_ct_controls = 0;
         for (int b = 0; b < d[i + 14] && b < 4; b++) g_ct_controls |= (uint32_t)d[i + 15 + b] << (8 * b);
       }
+    } else if (type == 0x24 && cur_class == 0x0E && cur_sub == 0x01 && len >= 24 && d[i + 2] == 0x06 &&
+               i + 20 <= total && !memcmp(d + i + 4, LOGI_PERIPHERAL_GUID, 16)) {  // VC_EXTENSION_UNIT
+      g_logi_xu = d[i + 3];
     }
   }
   free(d);
@@ -117,6 +127,14 @@ void uvc_close(void) {
   if (g_dev) (*g_dev)->Release(g_dev);
   g_dev = NULL;
   g_ct_id = -1;
+  g_logi_xu = -1;
+}
+
+int uvc_has_logi_commands(void) { return g_dev && g_logi_xu >= 0; }
+
+int uvc_logi_command(uint8_t cmd) {
+  if (!g_dev || g_logi_xu < 0) return -1;
+  return req(0, kUSBClass, kUSBInterface, UVC_SET_CUR, LOGI_PANTILT_CMD_SEL << 8, (g_logi_xu << 8) | g_vc_if, &cmd, 1);
 }
 
 static IOReturn get_ctrl(uint8_t op, uint8_t sel, void *buf, uint16_t len) {

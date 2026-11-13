@@ -57,6 +57,29 @@ After that, users only open the link. The helper is a LaunchAgent (`app.rallyptz
 - **Developer CLI**: `npm run helper` still runs the Node wrapper around `helper/native/uvcptz` for local debugging. Don't run it while the LaunchAgent is installed, because both use port 47800.
 - Tested on macOS 26.6 + Chrome 157 with a Logi Rally Camera (046d:0881): pan ±90°, tilt −90°…+50°, zoom 100–1500, all working while Chrome streams video.
 
+## Rally Home: the camera's own default position
+
+The Rally stores a **Home** position (and presets) in the camera itself. It moves there every time it powers on, whichever laptop it's plugged into. Normally you set it by holding Home on the Rally remote for ~10 s. Without the remote, the web app can do it through the Mac helper:
+
+- **🏠 Home** on a preset: the camera moves to that preset, waits until it's there, then saves it as the Rally's Home.
+- **Set current position as Home** and **Go to Rally Home** are in the *Rally Home* box under the presets.
+- The Rally beeps to confirm.
+
+Verified on a Logi Rally Camera (046d:0881): Home survived unplugging the USB cable and the power adapter, and stayed put when the Rally was used on a Windows laptop with Zoom/Teams. The **Windows Camera app** resets zoom to its own default when opened. That doesn't erase Home; the camera goes back to Home on its next power-on or "Go to Rally Home".
+
+### How it works (undocumented Logitech commands)
+
+The commands are the same ones the remote triggers. They're sent as a UVC `SET_CUR` (1 byte) to the Logitech peripheral extension unit `{FFE52D21-8030-4E2C-82D9-F587D00540BD}`, selector `2`. The unit ID is looked up by GUID (it's 11 on this Rally).
+
+| Byte | Meaning | Verified |
+|---|---|---|
+| `0x01` | Set Home (save current position) | ✅ |
+| `0x02` | Go Home | ✅ |
+| `0x04`–`0x0B` | Save preset 1–8 in the camera | ✅ slot 1 |
+| `0x0C`–`0x13` | Go to preset 1–8 | ✅ slot 1 |
+
+Sources: Chromium's `extensions/browser/api/webcam_private/v4l2_webcam.cc` (Logitech command menu) and soyersoyer/cameractrls (lists 046d:0881 for presets). Each value was then tested on the camera. Logitech doesn't document these, and a firmware update could change them. The helper exposes them as `POST /rally/command {"command":"set-home"|"go-home"|"save-preset"|"goto-preset","slot":n}` (helper v3+). The shared code is in `helper/native/uvc_core.c` (`uvc_logi_command`).
+
 ## What to expect on first open
 
 1. Chrome/Edge shows a permission prompt asking to **"Use and move your camera"**. That's the combined camera + PTZ permission. Choose **Allow**.

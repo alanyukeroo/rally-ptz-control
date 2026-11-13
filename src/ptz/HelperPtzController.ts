@@ -1,5 +1,5 @@
 import { PTZ_AXES } from './types';
-import type { PtzCapabilities, PtzRange, PtzState } from './types';
+import type { DeviceHome, PtzCapabilities, PtzRange, PtzState } from './types';
 import { CoalescingPtzController } from './CoalescingPtzController';
 
 /** Where the local helper (helper/server.mjs) listens. Override with VITE_PTZ_HELPER_URL. */
@@ -11,7 +11,11 @@ interface HelperCaps {
   pan?: PtzRange;
   tilt?: PtzRange;
   zoom?: PtzRange;
+  /** Helper v3+: the camera accepts Logitech Home/preset commands. */
+  rallyCommands?: boolean;
 }
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 async function getJSON<T>(url: string, timeoutMs: number): Promise<T> {
   const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), cache: 'no-store' });
@@ -39,12 +43,69 @@ export class HelperPtzController extends CoalescingPtzController {
   readonly kind = 'helper' as const;
   readonly baseUrl: string;
   readonly deviceName: string | undefined;
+  readonly deviceHome?: DeviceHome;
 
-  private constructor(baseUrl: string, caps: PtzCapabilities, state: PtzState, deviceName?: string) {
+  private constructor(
+    baseUrl: string,
+    caps: PtzCapabilities,
+    state: PtzState,
+    deviceName: string | undefined,
+    rallyCommands: boolean,
+  ) {
     // The helper is quick, but the motors aren't: don't send more than ~12 moves/s.
     super(caps, state, 80);
     this.baseUrl = baseUrl;
     this.deviceName = deviceName;
+    if (rallyCommands) {
+      this.deviceHome = {
+        set: (target) => this.setRallyHome(target),
+        go: () => this.rallyCommand('go-home'),
+      };
+    }
+  }
+
+  private async rallyCommand(command: 'set-home' | 'go-home'): Promise<void> {
+    const res = await fetch(`${this.baseUrl}/rally/command`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ command }),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(body.error || `Helper returned HTTP ${res.status}`);
+    }
+  }
+
+  /** Wait until the camera reports it's at `target` (the motors take a few seconds). */
+  private async waitUntilAt(target: PtzState, timeoutMs: number): Promise<void> {
+    const deadline = performance.now() + timeoutMs;
+    let hits = 0;
+    while (performance.now() < deadline) {
+      await sleep(400);
+      const actual = await getJSON<PtzState>(`${this.baseUrl}/state`, 1500).catch(() => null);
+      if (!actual) continue;
+      const there = PTZ_AXES.every((axis) => {
+        const range = this.caps[axis];
+        const want = target[axis];
+        const got = actual[axis];
+        if (!range || want === undefined || got === undefined) return true;
+        // The Rally reads back about one step off; allow a little slack.
+        const tolerance = Math.max(range.step * 2.5, (range.max - range.min) * 0.02);
+        return Math.abs(got - want) <= tolerance;
+      });
+      hits = there ? hits + 1 : 0;
+      if (hits >= 2) return; // stable for two reads in a row
+    }
+    throw new Error('The camera didn’t reach the position in time, so Home wasn’t changed.');
+  }
+
+  private async setRallyHome(target?: PtzState): Promise<void> {
+    if (target) {
+      await this.setState(target);
+      await this.waitUntilAt(this.getState(), 15000);
+    }
+    await this.rallyCommand('set-home');
   }
 
   /** Connect to a running helper, or return null when none is reachable. */
@@ -54,7 +115,7 @@ export class HelperPtzController extends CoalescingPtzController {
       const caps = normaliseCaps(raw);
       if (!PTZ_AXES.some((a) => caps[a])) return null;
       const state = await getJSON<PtzState>(`${baseUrl}/state`, timeoutMs);
-      return new HelperPtzController(baseUrl, caps, state, raw.device);
+      return new HelperPtzController(baseUrl, caps, state, raw.device, raw.rallyCommands === true);
     } catch {
       return null;
     }

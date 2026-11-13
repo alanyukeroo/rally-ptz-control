@@ -10,6 +10,8 @@
 //   GET  /state         -> { pan, tilt, zoom }
 //   POST /state         body { pan?, tilt?, zoom? } -> { ok }
 //   POST /home          -> { ok }
+//   POST /rally/command body { command: set-home|go-home|save-preset|goto-preset, slot? } -> { ok }
+//                       (stored in the camera itself, like the Rally remote)
 //
 // Usage:  rally-ptz-helper            run the server
 //         rally-ptz-helper probe      print capabilities + state as JSON and exit
@@ -37,7 +39,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define HELPER_VERSION "2"
+#define HELPER_VERSION "3"
 #define DEFAULT_PORT 47800
 
 // Origins that may call the helper besides localhost. Preview deployments of the
@@ -111,6 +113,8 @@ static int32_t clampi(double v, Range r) {
 
 // ---------------------------------------------------------------- JSON bits
 
+static double json_num(const char *body, const char *key);
+
 static void range_json(char *out, size_t n, const char *key, Range r) {
   snprintf(out, n, ",\"%s\":{\"min\":%d,\"max\":%d,\"step\":%d,\"def\":%d}", key, r.min, r.max, r.step, r.def);
 }
@@ -133,7 +137,8 @@ static int caps_json(char *out, size_t n) {
     range_json(t, sizeof t, "tilt", range_of(g_caps.tilt));
   }
   if (g_caps.has_zoom) range_json(z, sizeof z, "zoom", range_of(g_caps.zoom));
-  snprintf(out, n, "{\"device\":\"%s\"%s%s%s}", name, p, t, z);
+  snprintf(out, n, "{\"device\":\"%s\"%s%s%s,\"rallyCommands\":%s}", name, p, t, z,
+           uvc_has_logi_commands() ? "true" : "false");
   return 0;
 }
 
@@ -173,6 +178,25 @@ static int set_ptz(double pan, double tilt, double zoom) {
     return -1;
   }
   return 0;
+}
+
+/** Body {"command": "set-home" | "go-home" | "save-preset" | "goto-preset", "slot": 1..8} -> Logitech byte, or -1. */
+static int logi_command_from(const char *body) {
+  if (!body) return -1;
+  const char *c = strstr(body, "\"command\"");
+  if (!c) return -1;
+  c = strchr(c + 9, ':');
+  if (!c) return -1;
+  c = strchr(c, '"');
+  if (!c) return -1;
+  c++;
+  double slot = json_num(body, "slot");
+  int n = isnan(slot) ? 0 : (int)slot;
+  if (!strncmp(c, "set-home\"", 9)) return UVC_LOGI_SET_HOME;
+  if (!strncmp(c, "go-home\"", 8)) return UVC_LOGI_GO_HOME;
+  if (n >= 1 && n <= 8 && !strncmp(c, "save-preset\"", 12)) return UVC_LOGI_SAVE_PRESET(n);
+  if (n >= 1 && n <= 8 && !strncmp(c, "goto-preset\"", 12)) return UVC_LOGI_GOTO_PRESET(n);
+  return -1;
 }
 
 static double json_num(const char *body, const char *key) {
@@ -263,6 +287,7 @@ static const char *status_text(int s) {
     case 403: return "Forbidden";
     case 404: return "Not Found";
     case 413: return "Payload Too Large";
+    case 501: return "Not Implemented";
     default: return "Service Unavailable";
   }
 }
@@ -351,6 +376,22 @@ static void handle(int fd) {
     if (set_ptz(json_num(body, "pan"), json_num(body, "tilt"), json_num(body, "zoom")) < 0)
       respond(fd, 503, origin, NULL, unavailable);
     else respond(fd, 200, origin, NULL, "{\"ok\":true}");
+  } else if (!strcmp(method, "POST") && !strcmp(path, "/rally/command")) {
+    // Commands stored in the camera itself (Home / presets), like the Rally remote.
+    int cmd = logi_command_from(body);
+    if (cmd < 0) {
+      respond(fd, 400, origin, NULL, "{\"ok\":false,\"error\":\"Unknown command\"}");
+    } else if (ensure_camera_alive() < 0) {
+      respond(fd, 503, origin, NULL, unavailable);
+    } else if (!uvc_has_logi_commands()) {
+      respond(fd, 501, origin, NULL, "{\"ok\":false,\"error\":\"This camera has no Logitech preset/Home control\"}");
+    } else if (uvc_logi_command((uint8_t)cmd) != 0) {
+      close_camera();
+      respond(fd, 503, origin, NULL, unavailable);
+    } else {
+      logf_("rally command 0x%02x", cmd);
+      respond(fd, 200, origin, NULL, "{\"ok\":true}");
+    }
   } else if (!strcmp(method, "POST") && !strcmp(path, "/home")) {
     if (open_camera() < 0 || set_ptz(g_caps.pan[UVC_DEF], g_caps.tilt[UVC_DEF], g_caps.zoom[UVC_DEF]) < 0)
       respond(fd, 503, origin, NULL, unavailable);

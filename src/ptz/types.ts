@@ -42,8 +42,21 @@ export interface PtzController {
    * laptop, the camera's own reset) show up in the UI. No-op for backends that can't read it.
    */
   refresh(): Promise<void>;
+  /**
+   * Position stored in the camera itself (the Rally's Home / power-on position), when the backend
+   * can reach it. Absent otherwise, so the UI hides those buttons.
+   */
+  readonly deviceHome?: DeviceHome;
 
   subscribe(listener: (state: PtzState) => void): () => void;
   onError(listener: (error: Error) => void): () => void;
   dispose(): void;
+}
+
+/** The camera's own Home position (what holding Home on the Rally remote saves). */
+export interface DeviceHome {
+  /** Optionally move to `target` first, wait until the camera gets there, then save it as Home. */
+  set(target?: PtzState): Promise<void>;
+  /** Move the camera to its saved Home. */
+  go(): Promise<void>;
 }

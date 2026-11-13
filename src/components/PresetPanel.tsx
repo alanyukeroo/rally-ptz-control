@@ -12,6 +12,10 @@ interface Props {
   error: string | null;
   hasPin: boolean;
   autoRecall: number | null;
+  canSetRallyHome: boolean;
+  homeMsg: { kind: 'busy' | 'ok' | 'error'; text: string } | null;
+  onMakeRallyHome: (index: number | null) => void;
+  onGoRallyHome: () => void;
   onRoom: (room: string) => void;
   onAutoRecall: (index: number | null) => void;
   onSetPin: (pin: string) => void;
@@ -127,6 +131,17 @@ export function PresetPanel(p: Props) {
               <button type="button" className="btn small" disabled={!enabled} onClick={() => p.onSave(i)}>
                 {preset ? 'Overwrite' : 'Save here'}
               </button>
+              {preset && p.canSetRallyHome && (
+                <button
+                  type="button"
+                  className="btn small ghost"
+                  disabled={!enabled || p.homeMsg?.kind === 'busy'}
+                  onClick={() => p.onMakeRallyHome(i)}
+                  title="Make this preset the Rally’s Home (its power-on position, stored in the camera)"
+                >
+                  🏠 Home
+                </button>
+              )}
               {preset && (
                 <button
                   type="button"
@@ -142,6 +157,32 @@ export function PresetPanel(p: Props) {
           </li>
         ))}
       </ol>
+
+      {p.canSetRallyHome && (
+        <div className="rally-home">
+          <span>
+            <b>Rally Home</b> <span className="muted">· stored in the camera, used every time it powers on</span>
+          </span>
+          <div className="rally-home-actions">
+            <button type="button" className="btn small" onClick={p.onGoRallyHome} disabled={p.homeMsg?.kind === 'busy'}>
+              Go to Rally Home
+            </button>
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => p.onMakeRallyHome(null)}
+              disabled={p.homeMsg?.kind === 'busy'}
+            >
+              Set current position as Home
+            </button>
+          </div>
+          {p.homeMsg && (
+            <p className={`home-msg home-msg-${p.homeMsg.kind}`} role="status">
+              {p.homeMsg.kind === 'busy' && <span className="spinner" aria-hidden />} {p.homeMsg.text}
+            </p>
+          )}
+        </div>
+      )}
 
       <label className="auto-recall">
         <span>When the camera connects</span>
