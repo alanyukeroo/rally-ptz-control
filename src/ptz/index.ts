@@ -5,7 +5,7 @@ import type { PtzController } from './types';
 
 export type { DeviceHome, PtzAxis, PtzCapabilities, PtzController, PtzRange, PtzState } from './types';
 export { PTZ_AXES } from './types';
-export { DEFAULT_HELPER_URL } from './HelperPtzController';
+export { DEFAULT_HELPER_URL, removeMacHelper } from './HelperPtzController';
 export { isTauri } from './TauriPtzController';
 export * from './ptzMath';
 

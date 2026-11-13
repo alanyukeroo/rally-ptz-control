@@ -10,6 +10,7 @@
 //   GET  /state         -> { pan, tilt, zoom }
 //   POST /state         body { pan?, tilt?, zoom? } -> { ok }
 //   POST /home          -> { ok }
+//   POST /uninstall     body { confirm: "remove" } -> removes the installed helper (LaunchAgent + files) and exits
 //   POST /rally/command body { command: set-home|go-home|save-preset|goto-preset, slot? } -> { ok }
 //                       (stored in the camera itself, like the Rally remote)
 //
@@ -38,8 +39,13 @@
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
+#include <limits.h>
+#include <mach-o/dyld.h>
+#include <spawn.h>
 
-#define HELPER_VERSION "3"
+extern char **environ;
+
+#define HELPER_VERSION "4"
 #define DEFAULT_PORT 47800
 
 // Origins that may call the helper besides localhost. Preview deployments of the
@@ -214,9 +220,50 @@ static double json_num(const char *body, const char *key) {
   return end == p || !isfinite(v) ? NAN : v;
 }
 
+// ---------------------------------------------------------------- self-uninstall
+
+#define AGENT_LABEL "app.rallyptz.helper"
+
+/** True when this process is the copy installed by install.sh (not a dev build in the repo). */
+static int installed_paths(char *bin, size_t nb, char *plist, size_t np, char *dir, size_t nd, char *log, size_t nl) {
+  const char *home = getenv("HOME");
+  if (!home) return 0;
+  snprintf(dir, nd, "%s/Library/Application Support/RallyPTZ", home);
+  snprintf(bin, nb, "%s/rally-ptz-helper", dir);
+  snprintf(plist, np, "%s/Library/LaunchAgents/%s.plist", home, AGENT_LABEL);
+  snprintf(log, nl, "%s/Library/Logs/RallyPTZHelper.log", home);
+  char self[PATH_MAX], selfReal[PATH_MAX], binReal[PATH_MAX];
+  uint32_t size = sizeof self;
+  if (_NSGetExecutablePath(self, &size) != 0) return 0;
+  if (!realpath(self, selfReal) || !realpath(bin, binReal)) return 0;
+  return strcmp(selfReal, binReal) == 0;
+}
+
+/** Remove the LaunchAgent and files, then unload ourselves (launchctl bootout ends this process). */
+static void uninstall_self(void) {
+  char bin[PATH_MAX], plist[PATH_MAX], dir[PATH_MAX], log[PATH_MAX];
+  if (!installed_paths(bin, sizeof bin, plist, sizeof plist, dir, sizeof dir, log, sizeof log)) {
+    logf_("uninstall requested, but this isn't the installed copy; just exiting");
+    exit(0);
+  }
+  logf_("uninstalling: removing %s and %s", plist, dir);
+  unlink(plist);
+  unlink(bin);
+  rmdir(dir);
+  unlink(log);
+  char target[64];
+  snprintf(target, sizeof target, "gui/%u/%s", getuid(), AGENT_LABEL);
+  char *args[] = {"/bin/launchctl", "bootout", target, NULL};
+  pid_t pid;
+  posix_spawn(&pid, args[0], NULL, NULL, args, environ);
+  sleep(2);  // bootout normally terminates us before this returns
+  exit(0);
+}
+
 // ---------------------------------------------------------------- HTTP
 
 static char g_extraOrigins[2048] = "";
+static volatile int g_uninstall_requested = 0;
 
 static int origin_in_list(const char *origin, const char *list) {
   size_t n = strlen(origin);
@@ -376,6 +423,13 @@ static void handle(int fd) {
     if (set_ptz(json_num(body, "pan"), json_num(body, "tilt"), json_num(body, "zoom")) < 0)
       respond(fd, 503, origin, NULL, unavailable);
     else respond(fd, 200, origin, NULL, "{\"ok\":true}");
+  } else if (!strcmp(method, "POST") && !strcmp(path, "/uninstall")) {
+    if (!body || !strstr(body, "\"remove\"")) {
+      respond(fd, 400, origin, NULL, "{\"ok\":false,\"error\":\"Send {\\\"confirm\\\":\\\"remove\\\"}\"}");
+    } else {
+      respond(fd, 200, origin, NULL, "{\"ok\":true}");
+      g_uninstall_requested = 1;
+    }
   } else if (!strcmp(method, "POST") && !strcmp(path, "/rally/command")) {
     // Commands stored in the camera itself (Home / presets), like the Rally remote.
     int cmd = logi_command_from(body);
@@ -432,6 +486,7 @@ static int serve(int port) {
     setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
     handle(c);
     close(c);
+    if (g_uninstall_requested) uninstall_self();
   }
 }
 

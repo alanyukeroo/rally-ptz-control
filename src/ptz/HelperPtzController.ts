@@ -151,3 +151,17 @@ export class HelperPtzController extends CoalescingPtzController {
   // No afterDrain reconcile: the motors are still travelling when the queue drains,
   // so reading the position back would make the sliders jump backwards.
 }
+
+/** Ask the installed Mac helper to remove itself (LaunchAgent + files). Used for testing the first-run setup. */
+export async function removeMacHelper(baseUrl = DEFAULT_HELPER_URL): Promise<void> {
+  const res = await fetch(`${baseUrl}/uninstall`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirm: 'remove' }),
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error || `Helper returned HTTP ${res.status}`);
+  }
+}

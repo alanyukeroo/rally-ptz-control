@@ -9,7 +9,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import type { Direction } from './hooks/useKeyboardShortcuts';
 import { getPtzSupport, isMac } from './lib/env';
 import { formatAxis } from './lib/format';
-import { homeValue, nudgeAmount, PTZ_AXES } from './ptz';
+import { homeValue, nudgeAmount, PTZ_AXES, removeMacHelper } from './ptz';
 import type { PtzAxis, PtzCapabilities, PtzController } from './ptz';
 import { VideoPreview } from './components/VideoPreview';
 import { MovePanel } from './components/MovePanel';
@@ -18,6 +18,7 @@ import { PresetPanel } from './components/PresetPanel';
 import { StatusMessages } from './components/StatusMessages';
 import { DebugPanel } from './components/DebugPanel';
 import { QuickGuide } from './components/QuickGuide';
+import { AdvancedPanel } from './components/AdvancedPanel';
 
 const NO_CAPS: PtzCapabilities = {};
 
@@ -303,6 +304,17 @@ export default function App() {
         track={cam.track}
         controller={ctrl}
         ptzState={ptz}
+      />
+
+      <AdvancedPanel
+        isMac={isMac(env.os)}
+        helperConnected={ctrl?.kind === 'helper'}
+        onRemoveHelper={async () => {
+          await removeMacHelper();
+          // Give it a moment to exit, then reconnect: the page falls back to the one-time setup.
+          await new Promise((r) => setTimeout(r, 1500));
+          cam.retry();
+        }}
       />
     </div>
   );
