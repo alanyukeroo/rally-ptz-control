@@ -65,7 +65,7 @@ The Rally stores a **Home** position (and presets) in the camera itself. It move
 - **Set current position as Home** and **Go to Rally Home** are in the *Rally Home* box under the presets.
 - The Rally beeps to confirm.
 
-Verified on a Logi Rally Camera (046d:0881): Home survived unplugging the USB cable and the power adapter, and stayed put when the Rally was used on a Windows laptop with Zoom/Teams. The **Windows Camera app** resets zoom to its own default when opened. That doesn't erase Home; the camera goes back to Home on its next power-on or "Go to Rally Home".
+Verified on a Logi Rally Camera (046d:0881): Home survived unplugging the USB cable and the power adapter, and stayed put when the Rally was used on a Windows laptop with Zoom, Google Meet and Teams. Two things on Windows can still change the framing without erasing Home: the built-in **Camera app** resets zoom when opened, and laptops with AI camera features (**Windows Studio Effects → Automatic framing**, on Copilot+/NPU laptops) zoom and reframe on their own, so turn it off in Quick Settings → Studio Effects. The camera goes back to Home on its next power-on or with "Go to Rally Home".
 
 ### How it works (undocumented Logitech commands)
 

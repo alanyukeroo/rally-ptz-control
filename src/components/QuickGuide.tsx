@@ -143,8 +143,9 @@ export function QuickGuide({ state, onClose }: Props) {
           </li>
         )}
         <li>
-          <b>Microsoft Teams</b> resets zoom to the widest view when a meeting starts (a known Teams issue). Zoom and
-          Google Meet keep the Home position.
+          Some Windows laptops with AI camera features (<b>Windows Studio Effects → Automatic framing</b>) zoom and
+          reframe the picture on their own. Turn it off in <b>Quick Settings → Studio Effects</b> to keep the Rally
+          Home framing.
         </li>
         <li>The built-in Windows <b>Camera</b> app also resets zoom. The Home itself isn’t erased.</li>
         <li>Presets on this page are saved per laptop/browser. Only the Rally Home applies to everyone.</li>
