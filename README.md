@@ -5,6 +5,10 @@ It uses the W3C [Camera PTZ API](https://w3c.github.io/mediacapture-image/#pan):
 
 No backend. It's a static site, built with Vite + React + TypeScript.
 
+**Live:** https://rally-ptz-control.vercel.app. Every push to `main` is deployed by Vercel automatically.
+On a Mac, start the helper first, allowing the live site: `RALLY_PTZ_ORIGINS=https://rally-ptz-control.vercel.app npm run helper`.
+On first visit, Chrome asks for camera ("use and move your camera") and local network access. Allow both.
+
 ## Run it
 
 ```bash
