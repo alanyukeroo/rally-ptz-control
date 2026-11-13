@@ -22,7 +22,7 @@ export type PtzState = Partial<Record<PtzAxis, number>>;
  */
 export interface PtzController {
   /** Which backend is in use, for display and debugging. */
-  readonly kind: 'browser' | 'helper';
+  readonly kind: 'browser' | 'helper' | 'native';
   /** True when at least one of pan / tilt / zoom can be controlled. */
   readonly isAvailable: boolean;
 

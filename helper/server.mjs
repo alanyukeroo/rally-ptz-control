@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 const VERSION = 1;
 const PORT = Number(process.env.PORT || 47800);
 const HOST = '127.0.0.1';
-const SRC = fileURLToPath(new URL('./native/uvcptz.c', import.meta.url));
+const SRCS = ['uvcptz.c', 'uvc_core.c', 'uvc_core.h'].map((f) => fileURLToPath(new URL(`./native/${f}`, import.meta.url)));
 const BIN = fileURLToPath(new URL('./native/uvcptz', import.meta.url));
 const EXTRA_ORIGINS = (process.env.RALLY_PTZ_ORIGINS || '')
   .split(',')
@@ -37,12 +37,12 @@ if (process.platform !== 'darwin') {
 }
 
 function buildNative() {
-  const stale = !existsSync(BIN) || statSync(BIN).mtimeMs < statSync(SRC).mtimeMs;
+  const stale = !existsSync(BIN) || SRCS.some((f) => statSync(BIN).mtimeMs < statSync(f).mtimeMs);
   if (!stale) return;
   console.log('Building native uvcptz…');
   execFileSync(
     'clang',
-    ['-O2', '-Wno-deprecated-declarations', '-framework', 'IOKit', '-framework', 'CoreFoundation', '-o', BIN, SRC],
+    ['-O2', '-Wno-deprecated-declarations', '-framework', 'IOKit', '-framework', 'CoreFoundation', '-o', BIN, SRCS[0], SRCS[1]],
     { stdio: 'inherit' },
   );
 }

@@ -15,7 +15,7 @@ function hasKeys(obj: object): boolean {
  * only the latest value per axis is sent, with at least `minIntervalMs` between calls.
  */
 export abstract class CoalescingPtzController implements PtzController {
-  abstract readonly kind: 'browser' | 'helper';
+  abstract readonly kind: 'browser' | 'helper' | 'native';
   readonly isAvailable: boolean;
 
   protected readonly caps: PtzCapabilities;
