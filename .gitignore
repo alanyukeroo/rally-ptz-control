@@ -28,3 +28,4 @@ helper/native/uvcptz
 
 # local Claude Code config
 .claude/
+.vercel
