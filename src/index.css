@@ -600,3 +600,65 @@ kbd {
     transform: rotate(360deg);
   }
 }
+
+/* Shared presets */
+.room-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.room-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.room-field input,
+.auto-recall select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 0.9rem;
+}
+.room-field input {
+  width: 200px;
+}
+.room-field input:focus,
+.auto-recall select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.sync {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.sync-synced {
+  color: var(--ok);
+}
+.sync-offline,
+.sync-locked {
+  color: var(--warn);
+}
+.sync-error {
+  color: var(--danger);
+}
+.room-hint {
+  margin: -4px 0 12px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.auto-recall {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}

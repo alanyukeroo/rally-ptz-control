@@ -1,15 +1,16 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useCamera, isRallyLabel } from './hooks/useCamera';
 import { usePtzAutoSync, usePtzError, usePtzState } from './hooks/usePtz';
 import { usePersistentState } from './hooks/usePersistentState';
 import { usePresets } from './hooks/usePresets';
+import { useRoom } from './hooks/useRoom';
 import { useEnvInfo } from './hooks/useEnvInfo';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import type { Direction } from './hooks/useKeyboardShortcuts';
 import { getPtzSupport } from './lib/env';
 import { formatAxis } from './lib/format';
 import { homeValue, nudgeAmount, PTZ_AXES } from './ptz';
-import type { PtzAxis, PtzCapabilities } from './ptz';
+import type { PtzAxis, PtzCapabilities, PtzController } from './ptz';
 import { VideoPreview } from './components/VideoPreview';
 import { MovePanel } from './components/MovePanel';
 import { PositionPanel } from './components/PositionPanel';
@@ -28,7 +29,8 @@ export default function App() {
   const ptz = usePtzState(ctrl);
   const ptzError = usePtzError(ctrl);
   usePtzAutoSync(ctrl);
-  const presets = usePresets(cam.deviceLabel);
+  const [room, setRoom] = useRoom();
+  const presets = usePresets(cam.deviceLabel, room);
 
   const [stepPct, setStepPct] = usePersistentState<number>('rally-ptz:stepPct', 5);
   const [invertPan, setInvertPan] = usePersistentState<boolean>('rally-ptz:invertPan', false);
@@ -86,6 +88,18 @@ export default function App() {
   );
 
   useKeyboardShortcuts({ move, zoom, home, recallPreset: recall });
+
+  // Auto-recall: once per connected camera (each new controller), go to the chosen preset.
+  // This puts the Rally back after it was unplugged, moved by Zoom, or used on another laptop.
+  const autoRecalledFor = useRef<PtzController | null>(null);
+  useEffect(() => {
+    if (!ctrl || !ctrl.isAvailable || !presets.loaded) return;
+    if (autoRecalledFor.current === ctrl) return;
+    autoRecalledFor.current = ctrl;
+    const i = presets.autoRecall;
+    const p = i === null ? null : presets.slots[i];
+    if (p) void ctrl.setState({ pan: p.pan, tilt: p.tilt, zoom: p.zoom });
+  }, [ctrl, presets.loaded, presets.autoRecall, presets.slots]);
 
   const isRally = !!cam.deviceLabel && isRallyLabel(cam.deviceLabel);
   const errorText = cam.error ? `${cam.error.kind}${cam.error.name ? ` (${cam.error.name})` : ''}` : null;
@@ -170,7 +184,14 @@ export default function App() {
             slots={presets.slots}
             caps={caps}
             enabled={live && ctrl.isAvailable}
-            persistent={presets.persistent}
+            room={room}
+            status={presets.status}
+            error={presets.error}
+            hasPin={presets.hasPin}
+            autoRecall={presets.autoRecall}
+            onRoom={setRoom}
+            onAutoRecall={presets.setAutoRecall}
+            onSetPin={(pin) => void presets.setPin(pin)}
             onRecall={recall}
             onSave={savePreset}
             onRename={presets.rename}
